@@ -1,0 +1,22 @@
+[package]
+name = "sporedesk-host"
+version = "1.0.1"
+edition = "2021"
+description = "孢控（SporeDesk）電腦端被動主機：iroh QUIC 跨網免 IP、單機排他 QR 配對、postcard 純二進位與 0x00 物理歸零"
+
+[dependencies]
+iroh = "1.5"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "io-util"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+zeroize = { version = "1.8", features = ["derive"] }
+qrcode = "0.14"
+base64 = "0.22"
+serde = { version = "1.0", features = ["derive"] }
+postcard = { version = "1.0", features = ["alloc"] }
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

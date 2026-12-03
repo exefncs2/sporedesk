@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""純記憶體零彈窗擷取 KDE Wayland 全螢幕畫面（支援 --worker 長駐管線＋無變動跳幀，供孢控 SporeDesk 使用）。"""
+
+import io
+import os
+import struct
+import sys
+import threading
+import zlib
+
+import gi
+from PIL import Image
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+_BGRA_FORMATS = {4, 5, 6}
+_OPTS = {
+    "include-cursor": GLib.Variant("b", True),
+    "native-resolution": GLib.Variant("b", True),
+}
+
+
+def grab_raw(bus: Gio.DBusConnection) -> tuple[int, int, int, int, bytes]:
+    r_fd, w_fd = os.pipe()
+    chunks: list[bytes] = []
+
+    def _reader() -> None:
+        try:
+            while True:
+                buf = os.read(r_fd, 1024 * 1024)
+                if not buf:
+                    break
+                chunks.append(buf)
+        finally:
+            os.close(r_fd)
+
+    th = threading.Thread(target=_reader, daemon=True)
+    th.start()
+
+    fd_list = Gio.UnixFDList.new()
+    idx = fd_list.append(w_fd)
+    os.close(w_fd)
+
+    res, _ = bus.call_with_unix_fd_list_sync(
+        "org.kde.KWin",
+        "/org/kde/KWin/ScreenShot2",
+        "org.kde.KWin.ScreenShot2",
+        "CaptureWorkspace",
+        GLib.Variant("(a{sv}h)", (_OPTS, idx)),
+        None,
+        Gio.DBusCallFlags.NONE,
+        3000,
+        fd_list,
+        None,
+    )
+    fd_list = None
+    th.join(timeout=2.5)
+
+    meta = res.unpack()[0]
+    w = int(meta["width"])
+    h = int(meta["height"])
+    stride = int(meta.get("stride", w * 4))
+    fmt = int(meta.get("format", 16))
+    return w, h, stride, fmt, b"".join(chunks)
+
+
+def encode_jpeg(w: int, h: int, stride: int, fmt: int, raw: bytes, max_width: int, quality: int) -> bytes:
+    if fmt in _BGRA_FORMATS:
+        img = Image.frombytes("RGB", (w, h), raw, "raw", "BGRX", stride, 1)
+    else:
+        img = Image.frombytes("RGB", (w, h), raw, "raw", "RGBX", stride, 1)
+
+    if w > max_width > 0:
+        new_h = max(1, int(h * max_width / w))
+        img = img.resize((max_width, new_h), Image.Resampling.BILINEAR)
+
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=quality, subsampling=2, optimize=False)
+    return out.getvalue()
+
+
+def run_worker() -> int:
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    stdin_buf = sys.stdin.buffer
+    stdout_buf = sys.stdout.buffer
+    last_raw: bytes | None = None
+    last_cfg: tuple[int, int] | None = None
+
+    while True:
+        # 4B 請求：max_width(u16 BE) + quality(u8) + force(u8: 1=強制送圖, 0=無變動跳幀)
+        hdr = stdin_buf.read(4)
+        if len(hdr) < 4:
+            break
+        max_width, quality, force = struct.unpack(">HBB", hdr)
+        try:
+            w, h, stride, fmt, raw = grab_raw(bus)
+            # C 層 memcmp 全畫面精確比對（<0.5ms），連游標移動 1px 都零漏檢；完全靜止才跳幀
+            cfg = (max_width, quality)
+            if not force and last_raw is not None and last_cfg == cfg and raw == last_raw:
+                stdout_buf.write(struct.pack(">HHI", w, h, 0))
+                stdout_buf.flush()
+                continue
+            jpeg = encode_jpeg(w, h, stride, fmt, raw, max_width, quality)
+            last_raw = raw
+            last_cfg = cfg
+            stdout_buf.write(struct.pack(">HHI", w, h, len(jpeg)))
+            stdout_buf.write(jpeg)
+            stdout_buf.flush()
+        except Exception as exc:
+            sys.stderr.write(f"sporedesk-grab error: {exc}\n")
+            sys.stderr.flush()
+            stdout_buf.write(struct.pack(">HHI", 0, 0, 0))
+            stdout_buf.flush()
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "--worker":
+        return run_worker()
+    max_width = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
+    quality = int(sys.argv[2]) if len(sys.argv) > 2 else 65
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    w, h, stride, fmt, raw = grab_raw(bus)
+    jpeg = encode_jpeg(w, h, stride, fmt, raw, max_width, quality)
+    sys.stdout.buffer.write(struct.pack(">HH", w, h))
+    sys.stdout.buffer.write(jpeg)
+    sys.stdout.buffer.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

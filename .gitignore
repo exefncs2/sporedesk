@@ -1,0 +1,19 @@
+# 編譯與暫存產物
+/target/
+/dist/
+*.log
+*.tmp
+
+# 嚴格禁止任何金鑰、憑證、配對碼與私密設定入庫
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.env
+.env.*
+*secret*
+*authorized_peer*
+*host_iroh*
+*host_static*

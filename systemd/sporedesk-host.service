@@ -1,0 +1,15 @@
+[Unit]
+Description=SporeDesk (孢控) Passive Remote Desktop & Spore Hub Host
+After=graphical-session.target network-online.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/sporedesk-host serve
+Restart=on-failure
+RestartSec=3
+MemoryHigh=256M
+MemoryMax=512M
+
+[Install]
+WantedBy=graphical-session.target

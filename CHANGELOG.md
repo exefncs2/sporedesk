@@ -1,0 +1,29 @@
+# 版本變更紀錄（Changelog）
+
+本文件記錄 **SporeDesk（孢控 Host）** 的所有重要版本更新。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循語意化版本（Semantic Versioning）。
+
+## [v1.1.0] - 2026-12-03
+
+### 新增功能
+- **遠端本機檔案極速檢索（`@file` 指令）**：支援由手機端透過加密 P2P 通道直接搜尋主機指定目錄下的檔名與副檔名（例如 `.rs`、`.md`），回傳前 10 筆路徑與大小，全程零外網依賴。
+- **預留菌蟻微系統調遣介面（`@ant` 指令）**：支援遠端觸發主機 `MycoAnt` KVM 微型系統執行隔離算力任務並回傳結果。
+
+## [v1.0.1] - 2026-12-02
+
+### 容器化建置與文件
+- 新增標準 `Dockerfile`（與 `Containerfile` 同步），支援 `docker build --target export --output type=local,dest=./dist .` 直接免裝 Rust 匯出主機執行檔。
+- 新增英文版 `README.md` 並全面重寫 `README.zh-TW.md`：改用標準資安威脅模型白話說明零開埠 P2P 架構、單一公鑰白名單、緩衝區 `0x00` 清零與 KDE Wayland 宿主機原生執行原因。
+
+## [v1.0.0] - 2026-12-02
+
+正式第一版（基準線）。
+
+### 核心功能與規格
+- **零開埠 P2P 加密遠端桌面**：基於 `iroh 1.5` QUIC NAT 穿透與 `postcard` 純二進位協定，256-bit Ed25519 金鑰搭配常數時間白名單驗證，不開放任何本機 TCP 監聽埠。
+- **低延遲 H.264 影像串流**：透過 KWin `ScreenShot2` 擷取搭配 `ffmpeg libx264 ultrafast zerolatency` 單 Slice Annex-B 編碼，供手機端原生硬體解碼順暢播放。
+- **Wayland 完整輸入控制**：單例管理 `ydotoold` 與虛擬輸入裝置，斷線自動釋放按鍵並完整清除 `uinput` 避免卡鍵；透過 `wl-copy` 搭配自動清剪貼簿支援中文與 Unicode 文字輸入。
+- **防休眠與背景常駐**：連線期間自動 `systemd-inhibit` 防休眠／防鎖屏，支援 `systemd --user` 開機自動啟動。
+- **孢子生態系遠端中樞**：內建 `SporeOverview`、`GuardScan` 與 `VaultSearch` 遠端查詢指令。
+
+### 文件
+- 統一 `README.zh-TW.md` 為台灣標準資工用語。
