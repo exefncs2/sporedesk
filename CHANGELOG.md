@@ -2,6 +2,12 @@
 
 本文件記錄 **SporeDesk（孢控 Host）** 的所有重要版本更新。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循語意化版本（Semantic Versioning）。
 
+## [v1.2.0] - 2026-12-05
+
+### 新增功能
+- **低延遲桌面音訊串流（`StartAudioStream`）**：透過 PipeWire `parec`（48kHz / 2ch / s16le / 20ms）即時擷取系統預設輸出監聽音訊，經加密 P2P 通道串流至手機端播放，送完即時 `0x00` 緩衝區歸零。
+- **擴充遠端桌機快捷鍵**：新增 `Tab`、`Ctrl+Z`、`Ctrl+A` 與方向鍵（`↑`、`↓`、`←`、`→`）支援。
+
 ## [v1.1.0] - 2026-12-03
 
 ### 新增功能

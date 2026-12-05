@@ -102,6 +102,7 @@ pub enum ControlCommand {
         fps: u8,
         bitrate_kbps: u16,
     },
+    StartAudioStream,
 }
 
 /// 純二進位控制回應。
@@ -520,6 +521,58 @@ async fn handle_ctrl_connection(conn: iroh::endpoint::Connection, cfg: HostConfi
                     let Some(cmd) = cmd else {
                         return;
                     };
+                    if let ControlCommand::StartAudioStream = cmd {
+                        let child = Command::new("parec")
+                            .args([
+                                "--format=s16le",
+                                "--rate=48000",
+                                "--channels=2",
+                                "--latency-msec=20",
+                                "-d",
+                                "@DEFAULT_MONITOR@",
+                            ])
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::piped())
+                            .stderr(Stdio::null())
+                            .spawn();
+                        if let Ok(mut proc) = child {
+                            if let Some(mut stdout) = proc.stdout.take() {
+                                let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(8);
+                                let reader_handle = tokio::task::spawn_blocking(move || {
+                                    // 48kHz * 2ch * 2bytes * 20ms = 3840 bytes
+                                    let mut buf = vec![0u8; 3840];
+                                    loop {
+                                        match stdout.read(&mut buf) {
+                                            Ok(0) | Err(_) => break,
+                                            Ok(n) => {
+                                                let chunk = buf[..n].to_vec();
+                                                if tx.blocking_send(chunk).is_err() {
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    buf.as_mut_slice().zeroize();
+                                });
+                                while let Some(mut chunk) = rx.recv().await {
+                                    let ok = send.write_all(&chunk).await.is_ok();
+                                    chunk.as_mut_slice().zeroize();
+                                    if !ok || conn_clone.close_reason().is_some() {
+                                        break;
+                                    }
+                                }
+                                drop(rx);
+                                let _ = proc.kill();
+                                let _ = proc.wait();
+                                let _ = reader_handle.await;
+                            } else {
+                                let _ = proc.kill();
+                                let _ = proc.wait();
+                            }
+                        }
+                        let _ = send.finish();
+                        return;
+                    }
                     if let ControlCommand::StartH264Stream {
                         width,
                         fps,
@@ -794,8 +847,10 @@ fn dispatch_command(cmd: ControlCommand, st: &SessionState) -> ControlReply {
         } => {
             let _ig = input_mutex().lock();
             let sock = ensure_ydotoold_socket();
-            let lw = st.last_w.load(Ordering::Relaxed) as u32;
-            let lh = st.last_h.load(Ordering::Relaxed) as u32;
+            let raw_w = st.last_w.load(Ordering::Relaxed) as u32;
+            let raw_h = st.last_h.load(Ordering::Relaxed) as u32;
+            let lw = if raw_w > 0 { raw_w } else { 1920 };
+            let lh = if raw_h > 0 { raw_h } else { 1080 };
             let x = (lw * (x_permille.min(1000) as u32) / 1000).to_string();
             let y = (lh * (y_permille.min(1000) as u32) / 1000).to_string();
             let btn_code = if button == 1 { "0xC1" } else { "0xC0" };
@@ -911,6 +966,55 @@ fn dispatch_command(cmd: ControlCommand, st: &SessionState) -> ControlReply {
                         .args(["key", "125:1", "125:0"]) // Super
                         .status();
                 }
+                8 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "15:1", "15:0"]) // Tab
+                        .status();
+                }
+                9 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "--key-delay", "15", "29:1", "44:1", "44:0", "29:0"]) // Ctrl+Z
+                        .status();
+                }
+                10 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "--key-delay", "15", "29:1", "30:1", "30:0", "29:0"]) // Ctrl+A
+                        .status();
+                }
+                11 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "103:1", "103:0"]) // Up
+                        .status();
+                }
+                12 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "108:1", "108:0"]) // Down
+                        .status();
+                }
+                13 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "105:1", "105:0"]) // Left
+                        .status();
+                }
+                14 => {
+                    let sock = ensure_ydotoold_socket();
+                    let _ = Command::new("ydotool")
+                        .env("YDOTOOL_SOCKET", &sock)
+                        .args(["key", "106:1", "106:0"]) // Right
+                        .status();
+                }
                 _ => {}
             }
             ControlReply::Ack
@@ -960,7 +1064,9 @@ fn dispatch_command(cmd: ControlCommand, st: &SessionState) -> ControlReply {
             }
             ControlReply::Ack
         }
-        ControlCommand::StartStream { .. } | ControlCommand::StartH264Stream { .. } => {
+        ControlCommand::StartStream { .. }
+        | ControlCommand::StartH264Stream { .. }
+        | ControlCommand::StartAudioStream => {
             ControlReply::Ack
         }
         ControlCommand::SporeOverview => {
