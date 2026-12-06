@@ -1160,6 +1160,10 @@ elif q.startswith("@file"):
     kw = q[5:].strip().lower()
     roots = [
         os.path.expanduser("~/.gemini/antigravity/scratch"),
+        os.path.expanduser("~/專案"),
+        os.path.expanduser("~/文件"),
+        os.path.expanduser("~/桌面"),
+        os.path.expanduser("~/下載"),
         os.path.expanduser("~/Documents"),
         os.path.expanduser("~/Desktop"),
     ]
