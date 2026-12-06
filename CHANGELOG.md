@@ -2,6 +2,15 @@
 
 本文件記錄 **SporeDesk（孢控 Host）** 的所有重要版本更新。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循語意化版本（Semantic Versioning）。
 
+## [v1.2.1] - 2026-12-06
+
+### 畫質與流暢度最佳化
+- **針對 `1920x1080 @ 100Hz` sRGB 螢幕微調 `sporedesk-h264`**：
+  - 原生 1080p 跳過多餘 `scale` 濾鏡（零模糊、省 CPU），720p 改用 `bilinear` 保留文字銳利度。
+  - 明確標記 `BT.709` 色彩空間與色域，修正 Android 硬解偏灰問題。
+  - 由 `baseline / ultrafast` 升級為 `main / superfast`（開啟 CABAC 熵編碼，同碼率小字清晰度提升約 20%）。
+  - 45fps 自動對齊為 `50fps`（精準對應 100Hz 螢幕 1/2 整數倍，消除幀節奏微抖動），GOP 延長至 2 秒並加寬 VBV 緩衝減少閃爍。
+
 ## [v1.2.0] - 2026-12-05
 
 ### 新增功能

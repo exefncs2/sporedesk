@@ -78,6 +78,15 @@ def main() -> int:
     out_h = int(h * out_w / w)
     out_h = out_h - (out_h % 2)
 
+    # 若目標寬度與原生螢幕相同（例如 1920x1080），直接跳過 scale 避免多餘重採樣與模糊
+    vf_args = []
+    if out_w != w or out_h != h:
+        vf_args = ["-vf", f"scale={out_w}:{out_h}:flags=bilinear"]
+
+    # 對齊 100Hz 螢幕的整數倍（45fps 自動升級為 50fps 消除 2-2-3 幀節奏抖動）
+    if target_fps == 45:
+        target_fps = 50
+
     ffmpeg_cmd = [
         "ffmpeg",
         "-hide_banner",
@@ -93,22 +102,27 @@ def main() -> int:
         str(target_fps),
         "-i",
         "pipe:0",
-        "-vf",
-        f"scale={out_w}:{out_h}:flags=fast_bilinear",
+        *vf_args,
         "-pix_fmt",
         "yuv420p",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
         "-c:v",
         "libx264",
         "-preset",
-        "ultrafast",
+        "superfast",
         "-tune",
         "zerolatency",
         "-profile:v",
-        "baseline",
+        "main",
         "-bf",
         "0",
         "-g",
-        str(target_fps),
+        str(target_fps * 2),
         "-keyint_min",
         str(target_fps),
         "-x264-params",
@@ -116,9 +130,9 @@ def main() -> int:
         "-b:v",
         f"{bitrate_k}k",
         "-maxrate",
-        f"{int(bitrate_k * 1.4)}k",
+        f"{int(bitrate_k * 1.5)}k",
         "-bufsize",
-        f"{max(500, bitrate_k // 2)}k",
+        f"{max(1000, bitrate_k)}k",
         "-f",
         "h264",
         "pipe:1",
