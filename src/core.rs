@@ -522,28 +522,40 @@ async fn handle_ctrl_connection(conn: iroh::endpoint::Connection, cfg: HostConfi
                         return;
                     };
                     if let ControlCommand::StartAudioStream = cmd {
-                        let child = Command::new("parec")
-                            .args([
-                                "--format=s16le",
-                                "--rate=48000",
-                                "--channels=2",
-                                "--latency-msec=20",
-                                "-d",
-                                "@DEFAULT_MONITOR@",
-                            ])
-                            .stdin(Stdio::null())
-                            .stdout(Stdio::piped())
-                            .stderr(Stdio::null())
-                            .spawn();
-                        if let Ok(mut proc) = child {
+                        eprintln!("[audio] StartAudioStream requested");
+                        'audio_outer: while conn_clone.close_reason().is_none() {
+                            let child = Command::new("parec")
+                                .args([
+                                    "--format=s16le",
+                                    "--rate=48000",
+                                    "--channels=2",
+                                    "--latency-msec=20",
+                                    "-d",
+                                    "@DEFAULT_MONITOR@",
+                                ])
+                                .stdin(Stdio::null())
+                                .stdout(Stdio::piped())
+                                .stderr(Stdio::inherit())
+                                .spawn();
+                            let Ok(mut proc) = child else {
+                                eprintln!("[audio] parec spawn failed");
+                                break;
+                            };
                             if let Some(mut stdout) = proc.stdout.take() {
-                                let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(8);
+                                let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
                                 let reader_handle = tokio::task::spawn_blocking(move || {
                                     // 48kHz * 2ch * 2bytes * 20ms = 3840 bytes
                                     let mut buf = vec![0u8; 3840];
                                     loop {
                                         match stdout.read(&mut buf) {
-                                            Ok(0) | Err(_) => break,
+                                            Ok(0) => {
+                                                eprintln!("[audio] parec stdout EOF");
+                                                break;
+                                            }
+                                            Err(e) => {
+                                                eprintln!("[audio] parec stdout err: {e}");
+                                                break;
+                                            }
                                             Ok(n) => {
                                                 let chunk = buf[..n].to_vec();
                                                 if tx.blocking_send(chunk).is_err() {
@@ -554,10 +566,13 @@ async fn handle_ctrl_connection(conn: iroh::endpoint::Connection, cfg: HostConfi
                                     }
                                     buf.as_mut_slice().zeroize();
                                 });
+                                let mut send_failed = false;
                                 while let Some(mut chunk) = rx.recv().await {
                                     let ok = send.write_all(&chunk).await.is_ok();
                                     chunk.as_mut_slice().zeroize();
                                     if !ok || conn_clone.close_reason().is_some() {
+                                        eprintln!("[audio] send write failed or conn closed");
+                                        send_failed = true;
                                         break;
                                     }
                                 }
@@ -565,9 +580,16 @@ async fn handle_ctrl_connection(conn: iroh::endpoint::Connection, cfg: HostConfi
                                 let _ = proc.kill();
                                 let _ = proc.wait();
                                 let _ = reader_handle.await;
+                                if send_failed || conn_clone.close_reason().is_some() {
+                                    break 'audio_outer;
+                                }
+                                // parec 異常退出但連線仍在，短暫等待後自動重啟擷取
+                                eprintln!("[audio] parec exited unexpectedly, restarting in 200ms");
+                                tokio::time::sleep(Duration::from_millis(200)).await;
                             } else {
                                 let _ = proc.kill();
                                 let _ = proc.wait();
+                                break 'audio_outer;
                             }
                         }
                         let _ = send.finish();

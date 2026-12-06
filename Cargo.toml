@@ -1,6 +1,6 @@
 [package]
 name = "sporedesk-host"
-version = "1.0.1"
+version = "1.2.2"
 edition = "2021"
 description = "孢控（SporeDesk）電腦端被動主機：iroh QUIC 跨網免 IP、單機排他 QR 配對、postcard 純二進位與 0x00 物理歸零"
 

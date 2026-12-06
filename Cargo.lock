@@ -2706,7 +2706,7 @@ dependencies = [
 
 [[package]]
 name = "sporedesk-host"
-version = "1.0.1"
+version = "1.2.2"
 dependencies = [
  "base64 0.22.1",
  "iroh",

@@ -2,6 +2,11 @@
 
 本文件記錄 **SporeDesk（孢控 Host）** 的所有重要版本更新。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循語意化版本（Semantic Versioning）。
 
+## [v1.2.2] - 2026-12-06
+
+### 修正
+- **音訊串流自動重啟與診斷日誌**：`StartAudioStream` 加入 `parec` 異常退出自動重啟迴圈（200ms 退避）並輸出診斷日誌，避免 PipeWire sink 切換或短暫中斷造成遠端永久無聲。
+
 ## [v1.2.1] - 2026-12-06
 
 ### 畫質與流暢度最佳化
