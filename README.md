@@ -72,13 +72,13 @@ flowchart TB
     DESK["🖥️ SporeDesk Host<br/>(零開埠 iroh QUIC 入口)"]
 
     subgraph SPORE["🍄 孢子大腦層（常駐 127.0.0.1）"]
-        FLOW["SporeFlow<br/>(向量算力核心)"]
+        FLOW["SporeFlow<br/>(向量運算核心)"]
         VAULT["SporeVault<br/>(長期記憶庫)"]
-        GUARD["SporeGuard<br/>(異常免疫雷達)"]
+        GUARD["SporeGuard<br/>(異常巡檢雷達)"]
         SWARM["Spore Swarm<br/>(本機離線搜尋)"]
     end
 
-    ANT["🐜 MycoAnt Micro-OS（菌蟻搬運工）<br/>• 12.8MB 純記憶體 KVM 微型系統<br/>• 按需 0.47s 孵化・隔離試跑 / 重度並行編碼<br/>• 交回乾淨結果後立刻 0x00 歸零蒸發"]
+    ANT["🐜 MycoAnt Micro-OS（菌蟻微型系統）<br/>• 12.8MB 純記憶體 KVM 微型系統<br/>• 按需 0.5s 孵化・隔離執行測試任務<br/>• 交回結果後立刻 0x00 歸零釋放"]
 
     APP <== "P2P 加密" ==> DESK
     DESK --> SPORE
