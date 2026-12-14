@@ -86,3 +86,7 @@ flowchart TB
 ```
 
 - **相關專案**：[SporeFlow](https://github.com/exefncs2/sporeflow) · [SporeVault](https://github.com/exefncs2/sporevault) · [SporeGuard](https://github.com/exefncs2/sporeguard) · [Spore Swarm](https://github.com/exefncs2/spore-swarm) · [MycoAnt](https://github.com/exefncs2/mycoant)
+
+## Disclaimer（免責聲明）
+
+本專案依「現況（AS IS）」提供，不附帶任何明示或默示之擔保（包括但不限於適售性、特定用途適用性或無侵權保證）。任何因檢視、編譯、測試或使用本專案所導致之直接、間接、附帶或資料遺失等損害，作者概不承擔任何法律或賠償責任。
