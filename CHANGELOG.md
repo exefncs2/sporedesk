@@ -2,6 +2,11 @@
 
 本文件記錄 **SporeDesk（孢控 Host）** 的所有重要版本更新。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循語意化版本（Semantic Versioning）。
 
+## [v1.2.5] - 2026-12-14
+
+### 新增功能
+- **串流編碼分工模式即時 SEI 標記（`sporedesk-h264`）**：於 H.264 Annex-B 串流開頭注入輕量 SEI 標記（`SPORE_TIER:GPU` / `GL+GPU` / `CPU+GPU` / `CPU`），供手機端按鈕與懸浮球即時顯示目前實際運作的硬體／軟體分工模式。
+
 ## [v1.2.4] - 2026-12-14
 
 ### 效能與混合架構升級

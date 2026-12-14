@@ -47,6 +47,18 @@ _PIPE_BUFFER_BYTES = 1024 * 1024
 # 促使手機端 Rust 接收器當下立即切出並送解當前影格（消除等下一幀起始碼的 20ms 延遲），且因長度 == 4 自動免跨 JNI 丟棄。
 _AU_FLUSH_DELIMITER = b"\x00\x00\x01\x0c"
 
+
+def _build_tier_sei(tier_code: bytes) -> bytes:
+    """封裝自訂 H.264 SEI Unregistered User Data NAL (type=6)，讓手機端即時顯示目前實際運作的 GPU/CPU 分工模式。"""
+    payload = b"SPORE_TIER:" + tier_code
+    return (
+        b"\x00\x00\x00\x01\x06\x05"
+        + bytes([len(payload)])
+        + payload
+        + b"\x80"
+        + _AU_FLUSH_DELIMITER
+    )
+
 _STATIC_STREAK_THRESHOLD = 8
 _STATIC_POLL_INTERVAL_SEC = 0.050
 _STATIC_HEARTBEAT_SEC = 0.50
@@ -300,11 +312,19 @@ def _run_gst_loop(
     pipe: object,
     src: object,
     sink: object,
+    tier_name: str,
     frame_q: "queue.Queue[bytes]",
     stop_event: threading.Event,
     stdout_buf: BinaryIO,
 ) -> None:
+    tier_tag = (
+        b"GPU"
+        if tier_name == "gpu-nvenc-direct"
+        else (b"GL+GPU" if tier_name == "hybrid-gl-nvenc" else b"CPU+GPU")
+    )
     try:
+        stdout_buf.write(_build_tier_sei(tier_tag))
+        stdout_buf.flush()
         while not stop_event.is_set():
             try:
                 frame_bytes = frame_q.get(timeout=0.25)
@@ -470,12 +490,16 @@ def main() -> int:
                 f"[sporedesk-h264] tier={tier_name} {w}x{h}->{out_w}x{out_h}@{target_fps}fps {bitrate_k}kbps\n"
             )
             sys.stderr.flush()
-            _run_gst_loop(pipe, src, sink, frame_q, stop_event, sys.stdout.buffer)
+            _run_gst_loop(
+                pipe, src, sink, tier_name, frame_q, stop_event, sys.stdout.buffer
+            )
         else:
             sys.stderr.write(
                 f"[sporedesk-h264] tier=cpu-libx264-fallback {w}x{h}->{out_w}x{out_h}@{target_fps}fps {bitrate_k}kbps\n"
             )
             sys.stderr.flush()
+            sys.stdout.buffer.write(_build_tier_sei(b"CPU"))
+            sys.stdout.buffer.flush()
             proc = _start_cpu_ffmpeg_fallback(
                 w, h, out_w, out_h, target_fps, bitrate_k, is_bgra, sys.stdout.buffer
             )
