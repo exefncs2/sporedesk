@@ -2,6 +2,15 @@
 
 本文件記錄 **SporeDesk（孢控 Host）** 的所有重要版本更新。格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號遵循語意化版本（Semantic Versioning）。
 
+## [v1.2.4] - 2026-12-14
+
+### 效能與混合架構升級
+- **CPU × GPU（NVIDIA NVENC）混合分工編碼管線（`sporedesk-h264`）**：
+  - **CPU 前端智慧擷取與差異過濾**：改用常駐單一讀取執行緒與雙緩衝（Ping-Pong `bytearray` + `FileIO.readinto` 1MB 加大管道），消除每幀重複建立執行緒與 `b"".join` 記憶體配置；加入 C 層 `memcmp` 靜態畫面過濾（畫面靜止滿 160ms 自動節流省下無謂 PCIe 傳輸與流量，任意 1px 變動或游標移動立即滿速 `50/60fps`），結束時將像素緩衝以 `0x00` 清零。
+  - **顯示卡硬體卸載（GStreamer `nvh264enc`）**：透過 GStreamer `nvcodec` 動態協商 NVENC API 13.0（避開系統 `ffmpeg` 綁定 13.1 之驅動版本限制），將 OpenGL 縮放、`RGBx → BT.709 YUV420` 色彩空間轉換與 `Main Profile CABAC` 超低延遲編碼卸載至顯示卡硬體單元；每幀末尾附加 4-byte Annex-B Filler Data NAL（`00 00 01 0C`）消除接收端等待下一幀起始碼的 20ms 緩衝延遲。
+  - **三層自動降級保底**：支援 `GPU OpenGL 縮放 + NVENC` → `CPU 雙執行緒預縮放 + NVENC` → `CPU ffmpeg libx264` 自動退避，防止顯示卡編碼工作階段滿載時黑畫面斷流。
+- **調升服務記憶體配額（`systemd/sporedesk-host.service`）**：將 `MemoryHigh` / `MemoryMax` 由 `256M / 512M` 調升至 `768M / 1024M`，避免載入 CUDA 與 OpenGL 驅動程式庫時觸發 Cgroup 交換區節流。
+
 ## [v1.2.3] - 2026-12-06
 
 ### 修正

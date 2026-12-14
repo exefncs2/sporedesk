@@ -32,12 +32,12 @@
 | [src/config.rs](./src/config.rs) | 定義金鑰儲存路徑（`~/.config/sporedesk/`）、120 秒配對有效期限與 QUIC ALPN 協定識別碼。 |
 | [src/core.rs](./src/core.rs) | 實作 Ed25519 金鑰原子讀寫（`0600` 權限）、Polkit 本機密碼驗證、單一公鑰白名單檢查、H.264 串流轉發、`ydotoold` 單例管理與斷線自動清理。 |
 | [src/main.rs](./src/main.rs) | CLI 進入點（`pair` 一次性掃碼配對、`serve` 常駐背景服務、`status` 狀態檢查）。 |
-| [scripts/sporedesk-h264](./scripts/sporedesk-h264) | 透過 KDE KWin `ScreenShot2` D-Bus 純記憶體擷取桌面畫面（無須寫入硬碟、零彈窗干擾），交由 `ffmpeg libx264 ultrafast zerolatency` 即時編碼為低延遲 H.264 串流。 |
+| [scripts/sporedesk-h264](./scripts/sporedesk-h264) | 透過 KDE KWin `ScreenShot2` D-Bus 純記憶體擷取桌面畫面（無須寫入硬碟、零彈窗干擾），採 CPU 差異過濾搭配 GStreamer `nvh264enc`（NVIDIA NVENC 硬體編碼與 OpenGL 硬體縮放，`ffmpeg libx264` 自動保底）輸出超低延遲 H.264 串流。 |
 | [Dockerfile](./Dockerfile) / [Containerfile](./Containerfile) | **容器化建置環境**：在 Fedora 45 容器內編譯並匯出 `sporedesk-host` 單一執行檔（宿主機無須安裝 Rust 工具鏈）。 |
 
 ### 2. 作業系統環境限制（為什麼不包成跨平台執行容器？）
 
-- **支援環境**：配備 **KDE Plasma 6（Wayland）＋ `systemd` ＋ `ffmpeg` ＋ `ydotool` ＋ `wl-clipboard`** 的 Linux 桌面（如 Bazzite、Fedora KDE、Arch KDE）。
+- **支援環境**：配備 **KDE Plasma 6（Wayland）＋ `systemd` ＋ `GStreamer nvcodec`（或 `ffmpeg` 保底）＋ `ydotool` ＋ `wl-clipboard`** 的 Linux 桌面（如 Bazzite、Fedora KDE、Arch KDE）。
 - **為什麼不在 Docker 容器內執行被控端？**：遠端桌面被控端必須直接存取宿主機實體螢幕合成器（KWin Wayland D-Bus）與核心虛擬輸入裝置（`/dev/uinput`）。在 Windows / macOS 的 Docker Desktop 虛擬機內無法存取外層桌面畫面，因此在宿主機以使用者權限（`systemd --user`）原生執行，僅利用 `Dockerfile` 做無污染編譯匯出，才是最乾淨且低延遲的做法。
 
 ---
@@ -65,8 +65,6 @@ systemctl --user enable --now sporedesk-host.service
 
 > [!CAUTION]
 > 私鑰與授權公鑰僅存放於本機 `~/.config/sporedesk/`（目錄權限 `0700`、金鑰權限 `0600`），請勿手動複製或納入版本控制。
-
-授權條款：MIT License（`SPDX-License-Identifier: MIT`）。
 
 ---
 **All Rights Reserved** — 個人自用與展示專案（未授權商業使用、修改或再散佈，不接受外部 PR 或維護請求）。

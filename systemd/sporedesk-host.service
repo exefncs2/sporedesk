@@ -8,8 +8,8 @@ Type=simple
 ExecStart=%h/.local/bin/sporedesk-host serve
 Restart=on-failure
 RestartSec=3
-MemoryHigh=256M
-MemoryMax=512M
+MemoryHigh=768M
+MemoryMax=1024M
 
 [Install]
 WantedBy=graphical-session.target

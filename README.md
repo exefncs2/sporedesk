@@ -29,7 +29,7 @@ Exposing traditional remote desktop ports to the public internet invites automat
 | [src/config.rs](./src/config.rs) | Private key directory (`~/.config/sporedesk/`), 120s pairing TTL, and QUIC ALPN identifiers. |
 | [src/core.rs](./src/core.rs) | Atomic `0600` Ed25519 key storage, Polkit verification, constant-time peer allowlist check, H.264 stream forwarding, and `ydotoold` lifecycle management. |
 | [src/main.rs](./src/main.rs) | CLI entry point (`pair`, `serve`, `status`). |
-| [scripts/sporedesk-h264](./scripts/sporedesk-h264) | Captures desktop frames purely in RAM via KDE KWin `ScreenShot2` D-Bus (zero disk writes) and encodes low-latency Annex-B H.264 via `ffmpeg libx264 ultrafast zerolatency`. |
+| [scripts/sporedesk-h264](./scripts/sporedesk-h264) | Captures desktop frames purely in RAM via KDE KWin `ScreenShot2` D-Bus (zero disk writes) with CPU static-frame filtering + GPU hardware encoding via GStreamer `nvh264enc` (OpenGL scaling + NVENC, with automatic `ffmpeg libx264` fallback). |
 | [Dockerfile](./Dockerfile) / [Containerfile](./Containerfile) | Reproducible Fedora 45 Rust builder exporting the stripped `sporedesk-host` binary without requiring a host Rust toolchain. |
 
 ### OS Requirements
